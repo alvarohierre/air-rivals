@@ -1,9 +1,5 @@
 {
-  "name": "air-rivals-server",
-  "vars": {
-    "STRIPE_MODE": "live",
-    "STRIPE_PAYMENTS_ENABLED": "true"
-  },
+  "name": "air-rivals-lab-server",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "durable_objects": {
