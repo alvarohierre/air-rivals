@@ -2,7 +2,7 @@
   "name": "air-rivals-server",
   "vars": {
     "STRIPE_MODE": "live",
-    "STRIPE_PAYMENTS_ENABLED": "false"
+    "STRIPE_PAYMENTS_ENABLED": "true"
   },
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
