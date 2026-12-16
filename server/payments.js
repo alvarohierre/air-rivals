@@ -11,7 +11,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function configured(env) {
   return ["test", "live"].includes(env.STRIPE_MODE) &&
     typeof env.STRIPE_SECRET_KEY === "string" &&
-    env.STRIPE_SECRET_KEY.startsWith("sk_" + env.STRIPE_MODE + "_") &&
+    ["sk_", "rk_"].some(prefix => env.STRIPE_SECRET_KEY.startsWith(prefix + env.STRIPE_MODE + "_")) &&
     typeof env.STRIPE_WEBHOOK_SECRET === "string" && env.STRIPE_WEBHOOK_SECRET.startsWith("whsec_") &&
     !!env.SUPABASE_SERVICE_ROLE_KEY;
 }
