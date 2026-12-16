@@ -1,6 +1,6 @@
 // Shared physics prototype, extracted from the CPU game. Units: one 60 Hz tick.
-export function advanceDisk(d,p,e){
+export function advanceDisk(d,p,e,steps=12){
 function limitPuck(){const v=Math.hypot(d.vx,d.vy);if(v>14){d.vx*=14/v;d.vy*=14/v}}function hit(o){let dx=d.x-o.x,dy=d.y-o.y,l=Math.hypot(dx,dy);if(l>=38)return;let nx=l>0.001?dx/l:0,ny=l>0.001?dy/l:(o.y>245?-1:1);d.x=o.x+nx*38.01;d.y=o.y+ny*38.01;let v=(d.vx-o.vx*.72)*nx+(d.vy-o.vy*.72)*ny;if(v<0){d.vx-=1.78*v*nx;d.vy-=1.78*v*ny;limitPuck();}}function post(x,y){let dx=d.x-x,dy=d.y-y,l=Math.hypot(dx,dy);if(l>=13)return;let nx=l>.001?dx/l:0,ny=l>.001?dy/l:(y===0?1:-1);d.x=x+nx*13.01;d.y=y+ny*13.01;let v=d.vx*nx+d.vy*ny;if(v<0){d.vx-=1.86*v*nx;d.vy-=1.86*v*ny}}function walls(){if(d.x<13){d.x=13;if(d.vx<0)d.vx*=-.92}if(d.x>327){d.x=327;if(d.vx>0)d.vx*=-.92}for(const y of [0,490]){post(110,y);post(230,y)}if(d.x<=110||d.x>=230){if(d.y<13){d.y=13;if(d.vy<0)d.vy*=-.92}if(d.y>477){d.y=477;if(d.vy>0)d.vy*=-.92}}else if(d.y<0||d.y>490){if(d.x<123){d.x=123;if(d.vx<0)d.vx*=-.86}if(d.x>217){d.x=217;if(d.vx>0)d.vx*=-.86}}}
-for(let j=0;j<12;j++){d.x+=d.vx/12;d.y+=d.vy/12;hit(p);hit(e);walls();if(d.x>=123&&d.x<=217&&(d.y<=-13||d.y>=503))return d.y<0?1:2;}
-limitPuck();d.vx*=.991;d.vy*=.991;if(Math.hypot(d.vx,d.vy)<.12){d.vx=0;d.vy=0;}return 0;
+for(let j=0;j<steps;j++){d.x+=d.vx/12;d.y+=d.vy/12;hit(p);hit(e);walls();if(d.x>=123&&d.x<=217&&(d.y<=-13||d.y>=503))return d.y<0?1:2;}
+limitPuck();return 0;
 }
