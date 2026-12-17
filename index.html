@@ -73,7 +73,7 @@ const gemPackages=[[50,99],[200,299],[500,499]];let realPayments={enabled:false}
 const paymentApi='https://air-rivals-server.alvaro-hierre.workers.dev/api/payments';
 async function loadRealWallet(){
   const uid=accountUser?.id;
-  const configTask=(async()=>{try{const response=await fetch(paymentApi+'/config');if(!response.ok)return;const data=await response.json();realPayments={enabled:data.mode==='live'&&data.enabled===true};}catch{realPayments={enabled:false}}})();
+  const configTask=(async()=>{try{const response=await fetch(paymentApi+'/config');if(!response.ok)throw Error('Payment settings unavailable');const data=await response.json();realPayments={enabled:data.mode==='live'&&data.enabled===true};}catch{realPayments={enabled:false}}})();
   const walletTask=(async()=>{if(!uid||!client)return;try{const {data,error}=await client.from('air_rivals_crystal_wallets').select('balance').eq('user_id',uid).eq('livemode',true).maybeSingle();if(!error&&accountUser?.id===uid)realBalance=data?.balance??0;}catch{}})();
   await Promise.all([configTask,walletTask]);
   const panel=$('realCrystalStore');if(panel)panel.outerHTML=gemStore();
