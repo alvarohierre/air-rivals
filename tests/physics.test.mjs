@@ -71,7 +71,7 @@ test('worker health exposes version without changing body',async()=>{
 
 test('served HTML loads canonical physics before valid inline gameplay JS',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/<script src="\.\/physics\.js\?v=0\.11\.22"><\/script><script>/);
+  assert.match(html,/<script src="\.\/physics\.js\?v=[0-9.]+"><\/script><script src="\.\/online-view\.js\?v=[0-9.]+"><\/script><script>/);
   const scripts=[...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)];
   assert.ok(scripts.length>=3);
   for(const [,body] of scripts)new Script(body);
