@@ -17,7 +17,10 @@
     return {x,y,t,strikeSpeed};
   }
   function velocity(o,t,standard=24){
-    const touch=Number.isFinite(t.strikeSpeed),cap=touch?TOUCH_MAX:standard;
+    const touch=Number.isFinite(t.strikeSpeed);
+    // Touch requests a position, not a velocity. Collision still sweeps all
+    // the way from the old position, and measured shot strength stays capped.
+    const cap=touch?Infinity:standard;
     const dx=t.x-o.x,dy=t.y-o.y,scale=Math.min(1,cap/(Math.hypot(dx,dy)||1));
     const out={x:dx*scale,y:dy*scale};
     if(touch)out.strikeSpeed=clamp(t.strikeSpeed,0,TOUCH_MAX);

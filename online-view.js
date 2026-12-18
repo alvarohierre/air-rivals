@@ -47,21 +47,29 @@
     const k=Math.max(0,edge-.0005);
     return {...to,x:from.x+dx*k,y:from.y+dy*k};
   }
+  function directTouchPaddle(confirmed,target,puck,latestPuck){
+    if(!target||!Number.isFinite(target.strikeSpeed)||dist(confirmed,puck)<R-.01)return confirmed;
+    // Render the last touch on the very next paint, with no speed or
+    // prediction-distance ramp. Only a confirmed puck may block the path.
+    let to=stopAtDisk(confirmed,{...confirmed,x:target.x,y:target.y},puck);
+    if(latestPuck&&dist(confirmed,latestPuck)>=R-.005)to=stopAtDisk(confirmed,to,latestPuck);
+    return to;
+  }
   function ownPaddle(confirmed,latest,target,puck,latestPuck,previous,dt){
     if(!target||!latest)return confirmed;
     if(dist(confirmed,puck)<R-.01)return confirmed;
     // Predict the player's paddle, never the disk. Use the same rule for both
     // seats. Sweep against the confirmed disk so a fast swipe cannot draw
     // the paddle on the far side of the disk before the server sees the hit.
-    const touch=Number.isFinite(target.strikeSpeed);
-    const capped=previous&&dist(previous,latest)<(touch?178:124)?previous:latest;
+    if(Number.isFinite(target.strikeSpeed))return directTouchPaddle(confirmed,target,puck,latestPuck);
+    const capped=previous&&dist(previous,latest)<124?previous:latest;
     let from=stopAtDisk(confirmed,capped,puck);
     if(latestPuck&&dist(from,latestPuck)>=R-.005&&dist(confirmed,latestPuck)>=R-.005){
       from=stopAtDisk(confirmed,from,latestPuck);
     }
-    const maxMove=(touch?(globalThis.AirRivalsControls?.TOUCH_MAX||42):24)*Math.max(0,Math.min(34,dt))/16.667;
+    const maxMove=24*Math.max(0,Math.min(34,dt))/16.667;
     const gap=Math.max(0,dist(confirmed,puck)-60);
-    const lead=touch?76+Math.min(58,gap*.62):56+Math.min(36,gap*.45);
+    const lead=56+Math.min(36,gap*.45);
     let to=advance(latest,advance(from,target,maxMove),lead);
     to=stopAtDisk(from,to,puck);
     to=stopAtDisk(confirmed,to,puck);
@@ -70,5 +78,5 @@
     }
     return to;
   }
-  globalThis.AirRivalsOnlineView=Object.freeze({sample,ownPaddle,safeToBlend});
+  globalThis.AirRivalsOnlineView=Object.freeze({sample,ownPaddle,directTouchPaddle,safeToBlend});
 })();

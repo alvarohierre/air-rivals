@@ -102,7 +102,14 @@
     const beforeWalls={x:d.x,y:d.y};
     walls(d);
     const clampedByWall=Math.hypot(d.x-beforeWalls.x,d.y-beforeWalls.y)>EPS;
-    for(const [o,v,x,y] of starts){o.x=x+v.x;o.y=y+v.y;}
+    for(const [o,v,x,y,id] of starts){
+      o.x=x+v.x;o.y=y+v.y;
+      // A long touch sweep may slide tangentially along the puck. Keep its
+      // endpoint in the allowed half before resolving any wall compression.
+      if(Number.isFinite(v.strikeSpeed)){
+        o.x=clamp(o.x,25,315);o.y=clamp(o.y,id?25:271,id?219:465);
+      }
+    }
     let blocked=false;
     // Simultaneous wall+paddle constraint: do not project through the wall
     // and do not relocate the puck to the opposite side of the paddle.
@@ -175,7 +182,8 @@
           const oldGap=dist2(x-d.x,y-d.y),newGap=dist2(o.x-d.x,o.y-d.y);
           // Keep the protected player from pinning the puck again while
           // leaving them free to back away or move parallel to the rail.
-          if(overlapping(d,o)||(newGap<(R+5.3)**2&&newGap<oldGap)){o.x=x;o.y=y;}
+          const crosses=Number.isFinite(v.strikeSpeed)&&contact(d.x-x,d.y-y,-v.x,-v.y)!==null;
+          if(crosses||overlapping(d,o)||(newGap<(R+5.3)**2&&newGap<oldGap)){o.x=x;o.y=y;}
         }
       }
     }else{
