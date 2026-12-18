@@ -32,18 +32,41 @@
     for(const k of KEYS)out[k]={...b[k],x:mix(a[k].x,b[k].x,w),y:mix(a[k].y,b[k].y,w)};
     return out;
   }
-  function ownPaddle(confirmed,latest,target,puck,latestPuck){
+  function advance(from,to,limit){
+    const dx=to.x-from.x,dy=to.y-from.y;
+    const k=Math.min(1,limit/(Math.hypot(dx,dy)||1));
+    return {...from,x:from.x+dx*k,y:from.y+dy*k};
+  }
+  function stopAtDisk(from,to,center){
+    const x=from.x-center.x,y=from.y-center.y,dx=to.x-from.x,dy=to.y-from.y;
+    const l=dx*dx+dy*dy,c=x*x+y*y-R*R,b=x*dx+y*dy,disc=b*b-l*c;
+    if(c<-.04)return from;
+    if(!l||b>=0||disc<0)return to;
+    const edge=(-b-Math.sqrt(disc))/l;
+    if(edge>1)return to;
+    const k=Math.max(0,edge-.0005);
+    return {...to,x:from.x+dx*k,y:from.y+dy*k};
+  }
+  function ownPaddle(confirmed,latest,target,puck,latestPuck,previous,dt){
     if(!target||!latest)return confirmed;
-    // Allow a small immediate response well away from play; in the contact
-    // area, only show the paddle and disk from the same confirmed frame.
-    const threat=Math.min(dist(confirmed,puck),dist(confirmed,latestPuck),dist(latest,puck),dist(latest,latestPuck));
-    const maxLead=Math.min(14,Math.max(0,(threat-100)*.3));
-    if(!maxLead)return confirmed;
-    const dx=target.x-confirmed.x,dy=target.y-confirmed.y,d=Math.hypot(dx,dy);
-    if(!d)return confirmed;
-    const s=Math.min(1,maxLead/d),mx=dx*s,my=dy*s;
-    if([puck,latestPuck].some(o=>closest(confirmed.x-o.x,confirmed.y-o.y,mx,my)<90))return confirmed;
-    return {...confirmed,x:confirmed.x+mx,y:confirmed.y+my};
+    if(dist(confirmed,puck)<R-.01)return confirmed;
+    // Predict the player's paddle, never the disk. Use the same rule for both
+    // seats. Sweep against the confirmed disk so a fast swipe cannot draw
+    // the paddle on the far side of the disk before the server sees the hit.
+    const capped=previous&&dist(previous,latest)<124?previous:latest;
+    let from=stopAtDisk(confirmed,capped,puck);
+    if(latestPuck&&dist(from,latestPuck)>=R-.005&&dist(confirmed,latestPuck)>=R-.005){
+      from=stopAtDisk(confirmed,from,latestPuck);
+    }
+    const maxMove=24*Math.max(0,Math.min(34,dt))/16.667;
+    const lead=56+Math.min(36,Math.max(0,(dist(confirmed,puck)-60)*.45));
+    let to=advance(latest,advance(from,target,maxMove),lead);
+    to=stopAtDisk(from,to,puck);
+    to=stopAtDisk(confirmed,to,puck);
+    if(latestPuck&&dist(confirmed,latestPuck)>=R-.005){
+      to=stopAtDisk(confirmed,to,latestPuck);
+    }
+    return to;
   }
   globalThis.AirRivalsOnlineView=Object.freeze({sample,ownPaddle,safeToBlend});
 })();
