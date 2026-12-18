@@ -58,6 +58,7 @@
     const start={...d},events=[];
     const starts=[[p,dp,p.x,p.y,0,p.x,p.y],[e,de,e.x,e.y,1,e.x,e.y]];
     for(const [o,,x,y,id] of starts)if(dist2(d.x-x,d.y-y)>REARM**2)contacts[id]=false;
+    const beforeP=contacts[0],beforeE=contacts[1];
     let at=0;
     for(let i=0;i<4&&at<1-EPS;i++){
       const left=1-at;
@@ -76,16 +77,19 @@
       d.x=cx+nx*SEP;d.y=cy+ny*SEP;
       const normal=d.vx*nx+d.vy*ny, striker=strikeVelocity(v,nx,ny);
       const impact=normal-striker;
-      // Use one impulse until the puck and this paddle truly separate.
-      // Holding a paddle against the puck is not 12 new shots per tick.
-      if(impact<-EPS&&!contacts[id]){
+      // A sustained push spends its strength once. If the gesture gets
+      // stronger while still touching, transfer only the extra strength,
+      // immediately, without requiring the paddle to back away first.
+      if(impact<-EPS){
+        const spent=contacts[id],transfer=strikeTransfer(Math.max(0,striker));
+        const first=spent===false;
+        const extra=first?transfer:transfer-spent;
         const rebound=.82*Math.max(0,-normal+Math.min(0,striker)*1.6);
-        const transfer=strikeTransfer(Math.max(0,striker));
-        const impulse=rebound+transfer-normal;
+        const impulse=first?rebound+transfer-normal:(extra>.15?extra:0);
         if(impulse>EPS){
           events.push({o,impact,vy:d.vy,x:d.x,y:d.y});
           d.vx+=impulse*nx;d.vy+=impulse*ny;limit(d);
-          contacts[id]=true;
+          contacts[id]=transfer;
         }
       }
       // For the remainder of this sweep, a paddle cannot outrun the
@@ -124,6 +128,7 @@
         // Discard the failed strike, keeping only damped incoming momentum.
         const wallBounce={...beforeWalls,vx:start.vx,vy:start.vy};walls(wallBounce);
         d.vx=wallBounce.vx*.35;d.vy=wallBounce.vy*.35;
+        contacts[0]=beforeP;contacts[1]=beforeE;
       }
     }
     if(!blocked&&onHit)for(const hit of events)onHit(hit);

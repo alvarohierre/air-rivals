@@ -60,3 +60,29 @@ test('a grazing sweep over the same geometry remains much softer than a head-on 
   assert.ok(Math.hypot(d.vx,d.vy)<hit(24).speed*.20);
   assert.ok(gap(d,p)>=37.9999);
 });
+test('a hard follow-through lands on the very next tick without lifting or backing away',()=>{
+  for(const flip of [false,true]){
+    const d=body(170,flip?190:300),p=body(170,flip?410:338.01),e=body(170,flip?151.99:80);
+    const physics=state(),striker=flip?e:p,sign=flip?1:-1,hits=[];
+    const step=(strength)=>{
+      const ctl={x:0,y:42*sign,strikeSpeed:strength};
+      return tick(d,p,e,flip?idle:ctl,flip?ctl:idle,physics,event=>hits.push(event));
+    };
+    assert.equal(step(3),0);
+    const soft=Math.hypot(d.vx,d.vy);
+    assert.ok(soft>2&&soft<4);
+    assert.ok(gap(d,striker)<38.01);
+    assert.equal(hits.length,1);
+    assert.equal(step(42),0);
+    const hard=Math.hypot(d.vx,d.vy);
+    assert.ok(hard>=15&&hard<=16.5);
+    assert.ok(hard>soft*4);
+    assert.ok(gap(d,striker)>=37.9999&&gap(d,striker)<38.01);
+    assert.equal(hits.length,2);
+    for(let i=0;i<5;i++){
+      assert.equal(step(42),0);
+      assert.ok(Math.hypot(d.vx,d.vy)<=hard);
+    }
+    assert.equal(hits.length,2);
+  }
+});
