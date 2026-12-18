@@ -41,7 +41,7 @@ test('the browser loads the confirmed online renderer with no puck speculation i
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.match(html,/<script src="\.\/online-view\.js\?v=[0-9.]+"><\/script>/);
   const draw=html.slice(html.indexOf('function draw(){'),html.indexOf('function pointer('));
-  assert.match(draw,/sampleOnlineFrame\(netFrames,now\)/);
+  assert.match(draw,/sampleOnlineContact\(netFrames,now,slot/);
   assert.doesNotMatch(draw,/physicsSubstep|predictDisk|displayedDisk/);
   const core=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)?.[1];
   assert.ok(core);new Script(core);
@@ -84,4 +84,49 @@ test('a finger already on screen at kickoff keeps control on both seats',()=>{
     ws:{bufferedAmount:0},performance:{now:()=>30},lastSend:0,sent,
     send(type,payload){sent.push(payload)},clamp:(v,a,b)=>Math.max(a,Math.min(b,v))
   });
+});
+test('the first confirmed push is shown immediately without rewinding after contact',()=>{
+  const {sampleContact}=globalThis.AirRivalsOnlineView;
+  const a=f(100,o(170,390),o(170,350,0,-1));
+  const b=f(116,o(170,384),o(170,345,0,-6));
+  const clock={};
+  assert.strictEqual(sample([a,b],119),a);
+  assert.strictEqual(sampleContact([a,b],119,0,{x:170,y:277},clock),b);
+  assert.strictEqual(sampleContact([a,b],120,1,{x:170,y:70},clock),b);
+  assert.equal(clock.at,119);
+});
+test('both players go around the disk instead of cutting through between two paints',()=>{
+  const {keepPaddleSide}=globalThis.AirRivalsOnlineView;
+  const mirror=({x,y})=>({x:340-x,y:490-y});
+  for(const [seat,transform] of [x=>x,mirror].entries()){
+    const disk=transform(o(170,375)),first=transform(o(266,375)),goal=transform(o(74,375));
+    let old=first;
+    for(let i=0;i<18;i++){
+      const n=keepPaddleSide({x:old.x-disk.x,y:old.y-disk.y},goal,disk,seat);
+      for(let j=0;j<=32;j++)assert.ok(gap(o(old.x+(n.x-old.x)*j/32,old.y+(n.y-old.y)*j/32),disk)>=37.999);
+      old=n;
+    }
+    assert.deepEqual(old,goal);
+  }
+});
+test('the court is painted once and reused for game frames',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const begin=html.indexOf('function drawCourt()'),end=html.indexOf('let trailPoints=',begin);
+  const fn=html.slice(begin,end);
+  const check=new Script(`let courtArt,courtSkin; ${fn} drawCourt(); drawCourt(); S.skin='Rose'; drawCourt(); drawCourt();`);
+  let paint=0,blit=0;
+  check.runInNewContext({
+    S:{skin:'Azul'},skins:{Azul:'blue',Rose:'pink'},
+    document:{createElement(){return {getContext(){return {};}}}},g:{drawImage(){blit++;}},
+    paintCourt(){paint++;}
+  });
+  assert.equal(paint,2);assert.equal(blit,4);
+});
+test('a fast correction at the bottom-left rail is swept around the disk',()=>{
+  const {keepPaddleSide}=globalThis.AirRivalsOnlineView;
+  const puck=o(39.8646336795,467.478453504),rel=o(-33.0932989673,-18.7700284831);
+  const old=o(puck.x+rel.x,puck.y+rel.y);
+  const repaired=keepPaddleSide(rel,o(176.6888351,449.4154048),puck,0);
+  assert.ok(repaired.x>=25&&repaired.x<=315&&repaired.y>=271&&repaired.y<=465);
+  for(let i=0;i<=200;i++)assert.ok(gap(o(old.x+(repaired.x-old.x)*i/200,old.y+(repaired.y-old.y)*i/200),puck)>=37.999);
 });

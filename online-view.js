@@ -16,9 +16,9 @@
     }
     return true;
   }
-  function sample(frames,now){
+  function sample(frames,now,buffer=BUFFER,notBefore=-Infinity){
     if(!frames.length)return null;
-    const at=now-BUFFER;
+    const at=Math.max(notBefore,now-buffer);
     let a=frames[0], b=null;
     for(let i=1;i<frames.length;i++){
       if(frames[i].t>at){b=frames[i];break;}
@@ -31,6 +31,46 @@
     const w=(at-a.t)/(b.t-a.t),out={};
     for(const k of KEYS)out[k]={...b[k],x:mix(a[k].x,b[k].x,w),y:mix(a[k].y,b[k].y,w)};
     return out;
+  }
+  function sampleContact(frames,now,slot,target,clock){
+    if(!frames.length)return null;
+    const latest=frames[frames.length-1],o=slot?latest.e:latest.p,d=latest.d;
+    const near=target?closest(o.x-d.x,o.y-d.y,target.x-o.x,target.y-o.y):dist(o,d);
+    // Keep the jitter cushion for rallying; play the freshest confirmed
+    // state while the local paddle is lining up a push or striking the puck.
+    const delay=Math.min(BUFFER,Math.max(0,(near-57)*.7));
+    clock.at=Math.max(clock.at??-Infinity,now-delay);
+    return sample(frames,now,delay,clock.at);
+  }
+  function keepPaddleSide(previous,next,puck,seat){
+    if(!previous)return next;
+    const old=Math.hypot(previous.x,previous.y);
+    if(old<R-.012)return next;
+    const x=next.x-puck.x,y=next.y-puck.y;
+    if(closest(previous.x,previous.y,x-previous.x,y-previous.y)>=R-.001)return next;
+    // The disk has its own confirmed path. If two paints would draw the
+    // paddle cutting through it, slide that paddle along the near edge.
+    const start=Math.atan2(previous.y,previous.x),end=Math.atan2(y,x);
+    const diff=Math.atan2(Math.sin(end-start),Math.cos(end-start));
+    const direct=diff<0?-1:1;
+    const inBounds=(x,y)=>x>=25&&x<=315&&y>=(seat?25:271)&&y<=(seat?219:465);
+    for(const dir of [direct,-direct]){
+      for(const size of [.55,.32,.16,.07,.74,.92,1.08,0]){
+        const step=dir*Math.min(Math.abs(diff),size),a=start+step;
+        // Put both endpoints of the relative segment outside the tangent
+        // line, including the case where the old frame was at contact.
+        const rad=Math.max(R/Math.cos(step)+.02,Math.min(45,Math.hypot(x,y)));
+        const nx=rad*Math.cos(a),ny=rad*Math.sin(a);
+        const wx=puck.x+nx,wy=puck.y+ny;
+        if(!inBounds(wx,wy))continue;
+        if(closest(previous.x,previous.y,nx-previous.x,ny-previous.y)<R-.001)continue;
+        return {...next,x:wx,y:wy};
+      }
+    }
+    // A rail can block one side. Prefer a legal clipped point on the
+    // previous side instead of moving the puck or inventing a rebound.
+    const anchored={...next,x:Math.max(25,Math.min(315,puck.x+previous.x)),y:Math.max(seat?25:271,Math.min(seat?219:465,puck.y+previous.y))};
+    return dist(anchored,puck)>=R-.001&&closest(previous.x,previous.y,anchored.x-puck.x-previous.x,anchored.y-puck.y-previous.y)>=R-.001?anchored:next;
   }
   function advance(from,to,limit){
     const dx=to.x-from.x,dy=to.y-from.y;
@@ -78,5 +118,5 @@
     }
     return to;
   }
-  globalThis.AirRivalsOnlineView=Object.freeze({sample,ownPaddle,directTouchPaddle,safeToBlend});
+  globalThis.AirRivalsOnlineView=Object.freeze({sample,sampleContact,keepPaddleSide,ownPaddle,directTouchPaddle,safeToBlend});
 })();
