@@ -66,7 +66,7 @@ test('render projection avoids the predicted paddle and detects a cross-through'
 test('worker health exposes version without changing body',async()=>{
   const r=await worker.fetch(new Request('https://worker.test/'),{});
   assert.equal(await r.text(),'Air Rivals server');
-  assert.equal(r.headers.get('x-air-rivals-physics'),'swept-v1');
+  assert.equal(r.headers.get('x-air-rivals-physics'),'impact-v2');
 });
 
 test('served HTML loads canonical physics before valid inline gameplay JS',()=>{

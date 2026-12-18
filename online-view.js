@@ -53,13 +53,15 @@
     // Predict the player's paddle, never the disk. Use the same rule for both
     // seats. Sweep against the confirmed disk so a fast swipe cannot draw
     // the paddle on the far side of the disk before the server sees the hit.
-    const capped=previous&&dist(previous,latest)<124?previous:latest;
+    const touch=Number.isFinite(target.strikeSpeed);
+    const capped=previous&&dist(previous,latest)<(touch?178:124)?previous:latest;
     let from=stopAtDisk(confirmed,capped,puck);
     if(latestPuck&&dist(from,latestPuck)>=R-.005&&dist(confirmed,latestPuck)>=R-.005){
       from=stopAtDisk(confirmed,from,latestPuck);
     }
-    const maxMove=24*Math.max(0,Math.min(34,dt))/16.667;
-    const lead=56+Math.min(36,Math.max(0,(dist(confirmed,puck)-60)*.45));
+    const maxMove=(touch?(globalThis.AirRivalsControls?.TOUCH_MAX||42):24)*Math.max(0,Math.min(34,dt))/16.667;
+    const gap=Math.max(0,dist(confirmed,puck)-60);
+    const lead=touch?76+Math.min(58,gap*.62):56+Math.min(36,gap*.45);
     let to=advance(latest,advance(from,target,maxMove),lead);
     to=stopAtDisk(from,to,puck);
     to=stopAtDisk(confirmed,to,puck);

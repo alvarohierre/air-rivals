@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Script} from 'node:vm';
 import '../online-view.js';
+import '../touch-controls.js';
 const {sample,ownPaddle,safeToBlend}=globalThis.AirRivalsOnlineView;
 const o=(x,y,vx=0,vy=0)=>({x,y,vx,vy});
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -79,7 +80,7 @@ test('a finger already on screen at kickoff keeps control on both seats',()=>{
   const sent=[];
   check.runInNewContext({
     active:true,paused:false,mode:'online',authoritative:true,slot:0,delay:0,targets:[{},{}],
-    pointers:new Map(),c:{getBoundingClientRect:()=>({left:0,top:0,width:340,height:490}),setPointerCapture(){}},
+    pointers:new Map(),touchSamples:new Map(),controlTarget:globalThis.AirRivalsControls.target,touchSample:globalThis.AirRivalsControls.touchSample,c:{getBoundingClientRect:()=>({left:0,top:0,width:340,height:490}),setPointerCapture(){}},
     ws:{bufferedAmount:0},performance:{now:()=>30},lastSend:0,sent,
     send(type,payload){sent.push(payload)},clamp:(v,a,b)=>Math.max(a,Math.min(b,v))
   });

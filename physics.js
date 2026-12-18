@@ -1,6 +1,6 @@
 /* Shared by the browser and the authoritative room. Distances are in court pixels. */
 (() => {
-  const R=38, SEP=38.002, SUB=12, MAX=14, EPS=1e-8;
+  const R=38, SEP=38.002, SUB=12, MAX=16.5, STRIKE_MAX=42, REARM=41.5, EPS=1e-8;
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
   const dist2=(x,y)=>x*x+y*y;
   const overlapping=(d,o)=>dist2(d.x-o.x,d.y-o.y)<(R-1e-6)**2;
@@ -39,13 +39,25 @@
     const t=(-b-Math.sqrt(disc))/a;
     return t>=-EPS&&t<=1+EPS?clamp(t,0,1):null;
   }
+  // Transfer more of fast strikes than slow taps, with a smooth roll-off.
+  // The paddle normal matters: a sideways graze is not a full-power shot.
+  function strikeVelocity(v,nx,ny){
+    const x=v.x*SUB,y=v.y*SUB,speed=Math.hypot(x,y);
+    const ratio=Number.isFinite(v.strikeSpeed)&&speed>EPS?
+      Math.min(1,clamp(v.strikeSpeed,0,STRIKE_MAX)/speed):1;
+    return (x*nx+y*ny)*ratio;
+  }
+  function strikeTransfer(speed){
+    return 1.16*speed/(1+speed/20);
+  }
   /**
    * Advance one of twelve pieces of a physics tick. Paddles are moved here
    * too, so a wall pinch can stop a paddle instead of jumping the disk.
    */
-  function substep(d,p,e,dp,de,onHit){
-    const start={x:d.x,y:d.y}, events=[];
-    const starts=[[p,dp,p.x,p.y],[e,de,e.x,e.y]];
+  function substep(d,p,e,dp,de,onHit,contacts=[false,false]){
+    const start={...d},events=[];
+    const starts=[[p,dp,p.x,p.y,0,p.x,p.y],[e,de,e.x,e.y,1,e.x,e.y]];
+    for(const [o,,x,y,id] of starts)if(dist2(d.x-x,d.y-y)>REARM**2)contacts[id]=false;
     let at=0;
     for(let i=0;i<4&&at<1-EPS;i++){
       const left=1-at;
@@ -58,12 +70,32 @@
       if(!first){d.x+=d.vx/SUB*left;d.y+=d.vy/SUB*left;break;}
       const t=left*first.t;
       d.x+=d.vx/SUB*t;d.y+=d.vy/SUB*t;at+=t;
-      const [o,v,x,y]=first.row, cx=x+v.x*at,cy=y+v.y*at;
+      const [o,v,x,y,id]=first.row, cx=x+v.x*at,cy=y+v.y*at;
       const dx=d.x-cx,dy=d.y-cy,l=Math.hypot(dx,dy);
       const nx=l>EPS?dx/l:0,ny=l>EPS?dy/l:y>245?-1:1;
       d.x=cx+nx*SEP;d.y=cy+ny*SEP;
-      const impact=(d.vx-v.x*SUB*.72)*nx+(d.vy-v.y*SUB*.72)*ny;
-      if(impact<0){events.push({o,impact,vy:d.vy,x:d.x,y:d.y});d.vx-=1.78*impact*nx;d.vy-=1.78*impact*ny;limit(d);}
+      const normal=d.vx*nx+d.vy*ny, striker=strikeVelocity(v,nx,ny);
+      const impact=normal-striker;
+      // Use one impulse until the puck and this paddle truly separate.
+      // Holding a paddle against the puck is not 12 new shots per tick.
+      if(impact<-EPS&&!contacts[id]){
+        const rebound=.82*Math.max(0,-normal+Math.min(0,striker)*1.6);
+        const transfer=strikeTransfer(Math.max(0,striker));
+        const impulse=rebound+transfer-normal;
+        if(impulse>EPS){
+          events.push({o,impact,vy:d.vy,x:d.x,y:d.y});
+          d.vx+=impulse*nx;d.vy+=impulse*ny;limit(d);
+          contacts[id]=true;
+        }
+      }
+      // For the remainder of this sweep, a paddle cannot outrun the
+      // puck through its face. Remove only the inward excess; this keeps
+      // tangential movement and avoids repeated zero-time contacts.
+      const excess=v.x*nx+v.y*ny-(d.vx*nx+d.vy*ny)/SUB;
+      if(excess>EPS){
+        const slid={...v,x:v.x-excess*nx,y:v.y-excess*ny};
+        first.row[1]=slid;first.row[2]=cx-slid.x*at;first.row[3]=cy-slid.y*at;
+      }
       // Ensure forward progress after tangency without skipping the rest.
       at=Math.min(1,at+1e-7);
     }
@@ -75,13 +107,17 @@
     // Simultaneous wall+paddle constraint: do not project through the wall
     // and do not relocate the puck to the opposite side of the paddle.
     if(overlapping(d,p)||overlapping(d,e)){
-      for(const [o,v,x,y] of starts)if(overlapping(d,o)){o.x=x;o.y=y;blocked=clampedByWall;}
+      for(const [o,,,,,x,y] of starts)if(overlapping(d,o)){o.x=x;o.y=y;blocked=clampedByWall;}
       if(overlapping(d,p)||overlapping(d,e)){
         d.x=start.x;d.y=start.y;
-        for(const [o,v,x,y] of starts)if(overlapping(d,o)){o.x=x;o.y=y;}
+        for(const [o,,,,,x,y] of starts)if(overlapping(d,o)){o.x=x;o.y=y;}
       }
       // A pinned collision does not score, build energy or count as a save.
-      if(blocked){d.vx*=.35;d.vy*=.35;}
+      if(blocked){
+        // Discard the failed strike, keeping only damped incoming momentum.
+        const wallBounce={...beforeWalls,vx:start.vx,vy:start.vy};walls(wallBounce);
+        d.vx=wallBounce.vx*.35;d.vy=wallBounce.vy*.35;
+      }
     }
     if(!blocked&&onHit)for(const hit of events)onHit(hit);
     return blocked?0:goal(d);
@@ -127,8 +163,11 @@
   }
   function tick(d,p,e,vp,ve,physics,onHit){
     const x=p.x,y=p.y,ex=e.x,ey=e.y;
-    const dp={x:vp.x/SUB,y:vp.y/SUB},de={x:ve.x/SUB,y:ve.y/SUB};
+    const dp={x:vp.x/SUB,y:vp.y/SUB,strikeSpeed:vp.strikeSpeed};
+    const de={x:ve.x/SUB,y:ve.y/SUB,strikeSpeed:ve.strikeSpeed};
+    const contacts=physics.contacts||=[false,false];
     if(physics.release){
+      contacts[0]=contacts[1]=false;
       releaseStep(d,p,e,physics);
       for(let j=0;j<SUB;j++){
         for(const [o,v] of [[p,dp],[e,de]]){
@@ -141,7 +180,7 @@
       }
     }else{
       for(let j=0;j<SUB;j++){
-        const g=substep(d,p,e,dp,de,onHit);
+        const g=substep(d,p,e,dp,de,onHit,contacts);
         if(g)return g;
       }
       d.vx*=.991;d.vy*=.991;

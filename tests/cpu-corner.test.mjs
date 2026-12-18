@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import '../physics.js';
+import '../touch-controls.js';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const start=html.indexOf('function cpuPocketTarget(');
@@ -11,14 +12,10 @@ assert(start>=0&&end>start,'the tested IA policy is the one used by the served g
 const code=new vm.Script(html.slice(start,end));
 const tick=new vm.Script('step()');
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
-function move(o,t,s){
-  const dx=t.x-o.x,dy=t.y-o.y,k=Math.min(1,s/(Math.hypot(dx,dy)||1));
-  o.vx=dx*k;o.vy=dy*k;o.x+=o.vx;o.y+=o.vy;
-}
 const body=(x,y,vx=0,vy=0)=>({x,y,vx,vy});
 function match(d,e,speed=3.5,mode='cpu'){
   const ctx=vm.createContext({
-    physicsTick:globalThis.AirRivalsPhysics.tick,clamp,move,active:true,paused:false,
+    physicsTick:globalThis.AirRivalsPhysics.tick,clamp,controlVelocity:globalThis.AirRivalsControls.velocity,active:true,paused:false,
     delay:0,mode,authoritative:false,slot:0,speed,keyboardMove(){},onPhysicsHit(){},
     goal(){ctx.goals++;ctx.active=false;},goals:0,p:body(170,410),e,d,
     physicsState:{stuck:0,release:null},targets:[{x:170,y:410},{x:e.x,y:e.y}],
